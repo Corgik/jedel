@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>jedel</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Animated Logo Splash Screen -->
+  <div class="loading-screen" id="loadingScreen" aria-hidden="true">
+    <div class="loading-inner">
+      <svg class="loading-logo-svg" width="60" height="60" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="9" fill="#141619" />
+        <path class="logo-draw-path" d="M6 22C11 22 11 10 16 10C21 10 21 18 26 18" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+        <circle class="logo-dot-start" cx="6" cy="22" r="2.3" fill="#FFFFFF" />
+        <circle class="logo-dot-end" cx="26" cy="18" r="3" fill="#F5C518" />
+      </svg>
+      <div class="loading-wordmark">jedel</div>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand" aria-label="jedel">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 17C8 17 8 7 12 7C16 7 16 14 20 14" stroke="#141619" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="4" cy="17" r="2.2" fill="#141619" />
+          <circle cx="20" cy="14" r="2.6" fill="#F5C518" />
+        </svg>
+        <span class="brand-name">jedel</span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="Primary">
+        <button type="button" class="nav-modal-btn" data-modal="business" data-i18n="nav_business">Бизнеске</button>
+        <a href="about.html" class="nav-link" data-i18n="nav_about">Жоба туралы</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" id="shareBtn" class="lang-btn" data-i18n="share_btn">Бөлісу</button>
+        <div class="lang-dropdown" id="langDropdown">
+          <button type="button" id="langToggle" class="lang-btn lang-select-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span id="langCurrentCode">ҚАЗ</span>
+            <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <ul class="lang-menu hidden" id="langMenu" role="listbox">
+            <li role="option" class="lang-option active" data-lang="kk">Қазақша</li>
+            <li role="option" class="lang-option" data-lang="ru">Русский</li>
+            <li role="option" class="lang-option" data-lang="en">English</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-workspace">
+    <aside class="sidebar" aria-label="GIS Controls">
+      <!-- Clean 4-Tab GIS Switcher -->
+      <div class="gis-tabs" role="tablist" aria-label="GIS sections">
+        <button type="button" class="gis-tab active" data-tab="explore" role="tab" aria-selected="true" data-i18n="tab_explore">Шолу</button>
+        <button type="button" class="gis-tab" data-tab="routes" role="tab" aria-selected="false" data-i18n="tab_routes">Бағыт</button>
+        <button type="button" class="gis-tab" data-tab="transit" role="tab" aria-selected="false" data-i18n="tab_transit">Автобус</button>
+        <button type="button" class="gis-tab" data-tab="layers" role="tab" aria-selected="false" data-i18n="tab_layers">Қабат</button>
+      </div>
+
+      <!-- TAB 1: EXPLORE (Search + Categories + Nearby Nearest Points) -->
+      <div class="gis-pane" id="paneExplore" data-pane="explore">
+        <div class="search-wrap" id="searchWrap">
+          <div class="search-input-row">
+            <input type="text" id="placeSearchInput" class="search-input" data-i18n-placeholder="search_placeholder" placeholder="Орын, көше, автобус іздеу..." autocomplete="off" />
+            <button type="button" id="searchClearBtn" class="search-clear hidden" aria-label="Clear search">×</button>
+          </div>
+          <div class="skeleton-wrap hidden" id="searchSkeleton" aria-hidden="true">
+            <div class="skeleton-line w-70"></div>
+            <div class="skeleton-line w-45"></div>
+          </div>
+          <ul class="search-results hidden" id="searchResults" role="listbox"></ul>
+        </div>
+
+        <div class="cat-chips" id="categoryChips" role="group" aria-label="Categories">
+          <button type="button" class="cat-chip" data-cat="mall" data-i18n="cat_mall">СО</button>
+          <button type="button" class="cat-chip" data-cat="coffee" data-i18n="cat_coffee">Кофе</button>
+          <button type="button" class="cat-chip" data-cat="metro" data-i18n="cat_metro">Метро</button>
+          <button type="button" class="cat-chip" data-cat="pharmacy" data-i18n="cat_pharmacy">Дәріхана</button>
+          <button type="button" class="cat-chip" data-cat="sergek" data-i18n="cat_sergek">Сергек</button>
+        </div>
+
+        <!-- Selected Place Card -->
+        <div class="place-card hidden" id="selectedPlaceCard">
+          <div class="place-card-top">
+            <div>
+              <div class="place-title" id="placeCardTitle">Орын</div>
+              <div class="place-sub" id="placeCardSub">Алматы</div>
+            </div>
+            <button type="button" class="place-close" id="placeCardClose" aria-label="Close place">×</button>
+          </div>
+          <div class="place-meta-row" id="placeCardMeta">Ашық</div>
+          <button type="button" class="place-route-btn" id="placeRouteBtn" data-i18n="build_route_here">Бағыт салу</button>
+          <div class="place-reviews-box">
+            <div class="reviews-list" id="placeReviewsList"></div>
+            <form class="review-form" id="reviewForm">
+              <select id="reviewRatingSelect" class="review-select" aria-label="Rating">
+                <option value="5">5</option>
+                <option value="4">4</option>
+                <option value="3">3</option>
+                <option value="2">2</option>
+                <option value="1">1</option>
+              </select>
+              <input type="text" id="reviewTextInput" class="review-input" data-i18n-placeholder="review_placeholder" placeholder="Пікір..." maxlength="200" />
+              <button type="submit" id="reviewSubmitBtn" class="review-submit-btn">OK</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Nearest Points to User / Map Center -->
+        <div class="dir-head">
+          <span id="dirHeadTitle" data-i18n="nearby_title">Жақын нүктелер</span>
+          <button type="button" id="exploreLocateBtn" class="nearby-loc-btn" data-i18n="locate_me_short">Мені табу</button>
+        </div>
+        <ul class="dir-list" id="directoryList"></ul>
+      </div>
+
+      <!-- TAB 2: ROUTES (Clean user-focused routing, zero algorithm clutter) -->
+      <div class="gis-pane hidden" id="paneRoutes" data-pane="routes">
+        <div class="segmented" role="group" aria-label="Transport mode">
+          <button type="button" class="seg-btn active" data-mode="bus" data-i18n="mode_bus">Автобус</button>
+          <button type="button" class="seg-btn" data-mode="car" data-i18n="mode_car">Көлік</button>
+        </div>
+
+        <div class="corridor-row">
+          <div class="ab-dual-picker">
+            <div class="ab-field-wrap" id="fromFieldWrap">
+              <button type="button" class="ab-field-btn" id="pickFromBtn" aria-haspopup="listbox" aria-expanded="false">
+                <span class="ab-badge ab-a">А</span>
+                <span class="ab-text" id="pickerFromText">Қайдан</span>
+              </button>
+              <ul class="ab-dropdown-menu hidden" id="menuFrom" role="listbox"></ul>
+            </div>
+            <div class="ab-field-wrap" id="toFieldWrap">
+              <button type="button" class="ab-field-btn" id="pickToBtn" aria-haspopup="listbox" aria-expanded="false">
+                <span class="ab-badge ab-b">Б</span>
+                <span class="ab-text" id="pickerToText">Қайда</span>
+              </button>
+              <ul class="ab-dropdown-menu hidden" id="menuTo" role="listbox"></ul>
+            </div>
+          </div>
+          <div class="ab-side-actions">
+            <button type="button" id="reverseDirBtn" class="reverse-dir-btn" data-i18n-title="reverse_title" title="Ауыстыру" aria-label="Reverse direction">⇅</button>
+            <button type="button" id="clearRouteBtn" class="reverse-dir-btn hidden" title="Өшіру" aria-label="Clear route">×</button>
+          </div>
+        </div>
+
+        <!-- Predictive Time Slider -->
+        <div class="time-card">
+          <div class="time-card-head">
+            <span class="section-label" id="timeClockLabel">Болжам · 15:18</span>
+            <span class="time-dir-tag" id="timeDirLabel">орталыққа</span>
+            <span class="time-score-mini" id="sidebarScoreLabel">5 б.</span>
+          </div>
+          <div class="time-slider-wrap">
+            <input type="range" id="timeSlider" class="time-slider" min="0" max="400" step="1" value="0" aria-label="Time forecast" />
+            <div class="time-ticks">
+              <span class="time-tick active" data-pos="0" data-offset="0" data-i18n="time_now">Қазір</span>
+              <span class="time-tick" data-pos="100" data-offset="30" data-i18n="t_30">30м</span>
+              <span class="time-tick" data-pos="200" data-offset="60" data-i18n="t_60">1 сағ</span>
+              <span class="time-tick" data-pos="300" data-offset="180" data-i18n="t_180">3 сағ</span>
+              <span class="time-tick" data-pos="400" data-offset="360" data-i18n="t_360">6 сағ</span>
+            </div>
+          </div>
+          <div class="bus-schedule-bar" id="busScheduleBar">
+            <span id="busScheduleText">06:00–22:00</span>
+            <button type="button" id="demoDayBtn" class="demo-day-btn hidden">09:00</button>
+          </div>
+        </div>
+
+        <!-- Route Loading Skeleton -->
+        <div class="skeleton-wrap hidden" id="routeSkeleton" aria-hidden="true">
+          <div class="skeleton-line w-90"></div>
+          <div class="skeleton-line w-70"></div>
+        </div>
+
+        <!-- Time vs Taxi Cost Comparison -->
+        <div class="compare-strip hidden" id="compareStrip">
+          <div class="compare-cell">
+            <span class="compare-lbl" data-i18n="cmp_transit">Авт+Метро</span>
+            <strong id="cmpTransitVal">42м · 240 ₸</strong>
+          </div>
+          <div class="compare-cell">
+            <span class="compare-lbl" data-i18n="cmp_taxi">Такси</span>
+            <strong id="cmpTaxiVal">34м · ~1 850 ₸</strong>
+          </div>
+          <div class="compare-cell is-save">
+            <span class="compare-lbl" data-i18n="cmp_save">Үнем</span>
+            <strong id="cmpSaveVal">1 610 ₸</strong>
+          </div>
+        </div>
+
+        <div class="route-action-bar hidden" id="routeActionBar">
+          <span class="route-action-label" id="routeActionLabel">Бағыт</span>
+          <button type="button" id="clearRouteLabeledBtn" class="clear-route-pill" data-i18n="clear_route_btn">Бағытты өшіру</button>
+        </div>
+
+        <div class="optimal-banner hidden" id="optimalRouteBanner">
+          <span class="optimal-dot"></span>
+          <span id="optimalBannerText">Жол ашық, айналма қажет емес</span>
+        </div>
+
+        <div class="no-route-hint" id="noRouteHint" data-i18n="no_route_hint">А және Б таңдаңыз</div>
+
+        <!-- Bus Mode Routes -->
+        <div id="busPanelBody" class="sidebar-section hidden">
+          <div class="route-cards">
+            <button type="button" class="route-card active" id="busCardRelay" data-route-choice="relay">
+              <div class="route-card-top">
+                <span class="route-name-wrap">
+                  <span class="route-num-pill" id="busRelayNum">230 + Метро</span>
+                  <span class="route-name" id="busRelayTitle">Ауысып міну</span>
+                </span>
+                <span class="route-eta-group">
+                  <span class="save-pill" id="busSavePill">-26 мин</span>
+                  <strong class="route-eta-strong" id="busRelayEta">46 мин</strong>
+                </span>
+              </div>
+              <div class="route-steps-list" id="busRelaySteps"></div>
+            </button>
+
+            <button type="button" class="route-card" id="busCardDirect" data-route-choice="direct">
+              <div class="route-card-top">
+                <span class="route-name-wrap">
+                  <span class="route-num-pill pill-muted" id="busDirectNum">459 → 92</span>
+                  <span class="route-name" id="busDirectTitle">Тікелей</span>
+                </span>
+                <strong class="route-eta-strong" id="busDirectEta">72 мин</strong>
+              </div>
+              <div class="route-card-meta"><span id="busDirectMeta">120 ₸</span></div>
+            </button>
+
+            <button type="button" class="route-card" id="busCardAlt" data-route-choice="alt">
+              <div class="route-card-top">
+                <span class="route-name-wrap">
+                  <span class="route-num-pill pill-muted" id="busAltNum">112 → 118</span>
+                  <span class="route-name" id="busAltTitle">Балама</span>
+                </span>
+                <strong class="route-eta-strong" id="busAltEta">54 мин</strong>
+              </div>
+              <div class="route-card-meta"><span id="busAltMeta">240 ₸</span></div>
+            </button>
+
+            <button type="button" class="route-card" id="busCardAlt2" data-route-choice="alt2">
+              <div class="route-card-top">
+                <span class="route-name-wrap">
+                  <span class="route-num-pill pill-muted" id="busAlt2Num">19 → 65</span>
+                  <span class="route-name" id="busAlt2Title">Айналма</span>
+                </span>
+                <strong class="route-eta-strong" id="busAlt2Eta">58 мин</strong>
+              </div>
+              <div class="route-card-meta"><span id="busAlt2Meta">240 ₸</span></div>
+            </button>
+          </div>
+
+          <label class="switch-row" for="weatherToggle">
+            <span class="switch-text" data-i18n="weather_label">Жабық ауысымдар</span>
+            <span class="switch-control">
+              <input type="checkbox" id="weatherToggle" />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+
+          <div class="stops-details-wrap">
+            <details class="stops-details">
+              <summary class="stops-summary"><span data-i18n="stops_label">Аялдамалар</span></summary>
+              <ul class="stops-list" id="busStopsList"></ul>
+            </details>
+            <button type="button" class="zoom-stops-btn" id="zoomStopsBtn" data-i18n="zoom_to_stops">Картада</button>
+          </div>
+        </div>
+
+        <!-- Car Mode Routes -->
+        <div id="carPanelBody" class="sidebar-section hidden">
+          <div class="route-cards">
+            <button type="button" class="route-card active" id="carCardPrimary" data-route-choice="primary">
+              <div class="route-card-top">
+                <span class="route-name" id="carPrimaryName">Негізгі</span>
+                <strong class="route-eta-strong" id="carPrimaryEta">36 мин</strong>
+              </div>
+              <div class="route-card-meta"><span id="carPrimaryMeta">Алтын Орда арқылы</span></div>
+            </button>
+
+            <button type="button" class="route-card" id="carCardDetour" data-route-choice="detour">
+              <div class="route-card-top">
+                <span class="route-name" id="carDetourName">Айналма</span>
+                <span class="route-eta-group">
+                  <span class="save-pill hidden" id="carSavePill">-10 мин</span>
+                  <strong class="route-eta-strong" id="carDetourEta">42 мин</strong>
+                </span>
+              </div>
+              <div class="route-card-meta"><span id="carDetourMeta">Рысқұлов / Сейфуллин</span></div>
+            </button>
+          </div>
+
+          <label class="switch-row" for="shockToggle">
+            <span class="switch-text" data-i18n="shock_label">Тізбекті кептеліс</span>
+            <span class="switch-control">
+              <input type="checkbox" id="shockToggle" />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+
+          <details class="stops-details">
+            <summary class="stops-summary"><span data-i18n="waypoints_label">Негізгі түйіндер</span></summary>
+            <ul class="stops-list" id="carStopsList"></ul>
+          </details>
+        </div>
+      </div>
+
+      <!-- TAB 3: LIVE BUSES (Real-time bus radar) -->
+      <div class="gis-pane hidden" id="paneTransit" data-pane="transit">
+        <div class="transit-top-card">
+          <div class="transit-top-row">
+            <span class="transit-status-mono" id="transitLiveStatus">LIVE · 18</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="transitDemoBtn" class="transit-toggle-btn hidden">09:00</button>
+              <button type="button" id="transitLiveToggleBtn" class="transit-toggle-btn" data-i18n="live_radar_btn">Картада</button>
+            </div>
+          </div>
+          <input type="text" id="transitFilterInput" class="transit-filter-input" data-i18n-placeholder="transit_filter_ph" placeholder="Нөмір немесе көше (230, Абай)..." />
+        </div>
+
+        <div class="bus-live-card hidden" id="busLiveCard">
+          <div class="bus-live-head">
+            <strong id="busLiveTitle">№230</strong>
+            <button type="button" id="busLiveCloseBtn" class="place-close" aria-label="Close bus tracker">×</button>
+          </div>
+          <div class="bus-live-metrics" id="busLiveMetrics">28 км/сағ · 3 мин</div>
+          <div class="bus-live-actions">
+            <button type="button" id="busFollowBtn" class="transit-toggle-btn" data-i18n="follow_bus_btn">Бақылау</button>
+          </div>
+        </div>
+
+        <ul class="transit-list" id="transitList"></ul>
+      </div>
+
+      <!-- TAB 4: LAYERS & RULER -->
+      <div class="gis-pane hidden" id="paneLayers" data-pane="layers">
+        <div class="gis-tool-group">
+          <button type="button" id="layerTrafficRowBtn" class="gis-action-btn active">
+            <span data-i18n="traffic_label">Кептеліс</span>
+            <span id="layerTrafficState" class="layer-pill">ON</span>
+          </button>
+          <button type="button" id="layerBusesRowBtn" class="gis-action-btn">
+            <span data-i18n="all_buses_btn">Автобустар</span>
+            <span id="layerBusesState" class="layer-pill">OFF</span>
+          </button>
+          <button type="button" id="layerMetroRowBtn" class="gis-action-btn">
+            <span data-i18n="cat_metro">Метро</span>
+            <span id="layerMetroState" class="layer-pill">OFF</span>
+          </button>
+          <button type="button" id="layerSergekRowBtn" class="gis-action-btn">
+            <span data-i18n="cat_sergek">Сергек</span>
+            <span id="layerSergekState" class="layer-pill">OFF</span>
+          </button>
+          <button type="button" id="layerSatRowBtn" class="gis-action-btn">
+            <span data-i18n="layer_sat">Спутник</span>
+            <span id="layerSatState" class="layer-pill">OFF</span>
+          </button>
+        </div>
+
+        <div class="gis-tool-group">
+          <button type="button" id="measureToggleBtn" class="gis-action-btn">
+            <span data-i18n="measure_btn">Сызғыш</span>
+            <span id="measureStateLabel" class="layer-pill">OFF</span>
+          </button>
+          <div class="measure-readout hidden" id="measureReadout">0.00 км</div>
+          <button type="button" id="measureClearBtn" class="clear-route-pill hidden" data-i18n="measure_clear">Тазарту</button>
+
+          <button type="button" id="layersReportBtn" class="gis-action-btn">
+            <span data-i18n="report_event">+ Оқиға</span>
+            <span class="layer-pill">+</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-legal-footer">
+        <button type="button" class="legal-link-btn nav-modal-btn" data-modal="offer" data-i18n="legal_offer">Оферта</button>
+        <button type="button" class="legal-link-btn nav-modal-btn" data-modal="privacy" data-i18n="legal_privacy">Деректер саясаты</button>
+      </div>
+    </aside>
+    <div class="sidebar-resizer" id="sidebarResizer" title="Resize panel" aria-label="Resize sidebar"></div>
+
+    <!-- Map Stage -->
+    <section class="map-stage" aria-label="Interactive map">
+      <div id="yandexBgMap" aria-hidden="true"></div>
+      <div id="map"></div>
+
+      <div class="map-top-right-bar">
+        <button type="button" class="map-chip-btn map-clear-chip hidden" id="mapClearRouteBtn" data-i18n="clear_route_btn">Бағытты өшіру</button>
+        <button type="button" class="traffic-pill-btn active" id="trafficToggleBtn" title="Traffic">
+          <span class="traffic-score-circle score-med" id="trafficScoreBadge">5</span>
+          <span class="traffic-pill-label" id="trafficPillLabel" data-i18n="traffic_label">Кептеліс</span>
+        </button>
+        <button type="button" class="map-chip-btn" id="allBusesToggleBtn" data-i18n="all_buses_btn">Автобустар</button>
+        <button type="button" class="map-chip-btn" id="layerToggleBtn" data-i18n="layer_scheme">Сызба</button>
+        <button type="button" class="map-chip-btn" id="reportEventBtn" data-i18n="report_event">+ Оқиға</button>
+      </div>
+
+      <button type="button" id="locateBtn" class="map-locate-btn" title="Locate me" aria-label="Locate me">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" />
+          <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <div class="map-legend" aria-hidden="true">
+        <span class="legend-item"><i class="lg-line lg-green"></i><span data-i18n="lg_route">Бағыт</span></span>
+        <span class="legend-item"><i class="lg-line lg-amber"></i><span data-i18n="lg_busy">Тығыз</span></span>
+        <span class="legend-item"><i class="lg-line lg-red"></i><span data-i18n="lg_jam">Кептеліс</span></span>
+      </div>
+
+      <button type="button" class="coord-bar" id="coordBar" title="Copy coordinates">43.23894, 76.88971</button>
+      <div class="toast-pill hidden" id="toastPill">Көшірілді</div>
+    </section>
+  </main>
+
+  <!-- Modals: Business, Offer, Privacy -->
+  <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitleBiz">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close">×</button>
+
+      <div class="modal-view hidden" data-modal-view="business">
+        <h2 class="modal-title" id="modalTitleBiz" data-i18n="nav_business">Бизнеске</h2>
+        <div class="modal-two-col">
+          <div class="modal-card">
+            <h3 data-i18n="b1_title">Аялдама маңындағы нүктелерге</h3>
+            <p data-i18n="b1_desc">Жол бойындағы ең жақын кофейня картада ықшам белгімен көрсетіледі.</p>
+            <div class="modal-price" data-i18n="b1_price">30 000 ₸ / ай</div>
+          </div>
+          <div class="modal-card">
+            <h3 data-i18n="b2_title">Логистика және API</h3>
+            <p data-i18n="b2_desc">Геокодинг және кептеліс болжамы API-і, серверлер Қазақстанда.</p>
+            <div class="modal-price" data-i18n="b2_price">80 000 ₸ / ай</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-view hidden" data-modal-view="offer">
+        <h2 class="modal-title" data-i18n="legal_offer">Оферта</h2>
+        <div class="modal-stack">
+          <div class="modal-item">
+            <p data-i18n="offer_body">Jedel картасы анықтамалық мақсатта ұсынылады. Жолда ҚР ЖҚЕ талаптарын сақтаңыз.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-view hidden" data-modal-view="privacy">
+        <h2 class="modal-title" data-i18n="legal_privacy">Деректер саясаты</h2>
+        <div class="modal-stack">
+          <div class="modal-item">
+            <p data-i18n="privacy_body">Геопозиция тек браузер ішінде қолданылады. Оқиғалар жергілікті SQLite базасында сақталады.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://api-maps.yandex.ru/2.1/?apikey=b90e9eec-4a3f-4e33-afc3-8a1f38a5fc67&lang=ru_RU"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="routes-data.js"></script>
+  <script src="graph-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
